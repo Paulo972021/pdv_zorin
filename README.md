@@ -86,6 +86,7 @@ Campos necessários na etapa de autorização:
 O log por venda (`nfe_logs/log_venda_{id}.txt`) registra rastreabilidade do fluxo
 (JSON -> XML -> assinado -> retorno), status, motivo e campos fiscais principais por item.
 
+=======
 ## Estrutura do projeto
 
 ```text

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
+=======
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from random import randint
@@ -9,6 +10,7 @@ from typing import Any
 
 from app.db.database import get_connection
 from app.services.clientes_service import CONSUMIDOR_NAO_IDENTIFICADO_NOME
+=======
 
 # Provisório nesta fase do MVP:
 # como ainda não há cadastro de emitente no sistema,
@@ -65,6 +67,8 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
                    p.codigo_interno, p.unidade_comercial, p.cest, p.cfop,
                    p.origem, p.csosn, p.cst_pis, p.cst_cofins,
                    p.aliquota_icms, p.aliquota_pis, p.aliquota_cofins
+=======
+            SELECT p.id, p.nome, p.ncm, iv.quantidade, iv.preco
             FROM itens_venda iv
             JOIN produtos p ON p.id = iv.produto_id
             WHERE iv.venda_id = ?
@@ -98,6 +102,8 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
                 "aliquota_icms": float(row[13] or 0),
                 "aliquota_pis": float(row[14] or 0),
                 "aliquota_cofins": float(row[15] or 0),
+=======
+                "ncm": row[2],
                 "quantidade": quantidade,
                 "preco_unitario": preco_unitario,
                 "subtotal": subtotal,
@@ -116,6 +122,13 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
             "cpf_cnpj": destinatario_cpf_cnpj,
             "endereco": venda_row[5],
             "consumidor_nao_identificado": destinatario_nome == CONSUMIDOR_NAO_IDENTIFICADO_NOME,
+=======
+    return {
+        "emitente": EMITENTE_PROVISORIO,
+        "destinatario": {
+            "nome": str(venda_row[3]),
+            "cpf_cnpj": venda_row[4],
+            "endereco": venda_row[5],
         },
         "produtos": produtos,
         "valores": {
@@ -139,6 +152,7 @@ def gerar_json_nfe(venda_id: int) -> str:
     return str(output_path)
 
 
+=======
 def _build_ide(parent: ET.Element) -> None:
     ide = ET.SubElement(parent, "ide")
     ET.SubElement(ide, "cNF").text = str(randint(10000000, 99999999))

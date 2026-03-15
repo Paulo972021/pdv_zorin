@@ -21,6 +21,7 @@ class Produto:
     aliquota_icms: float
     aliquota_pis: float
     aliquota_cofins: float
+=======
 
 
 @dataclass(slots=True)

@@ -20,6 +20,7 @@ PRODUTOS_FISCAL_COLUMNS: dict[str, str] = {
     "aliquota_cofins": "REAL NOT NULL DEFAULT 0",
 }
 
+=======
 SCHEMA_SQL = (
     """
     CREATE TABLE IF NOT EXISTS produtos (
@@ -39,6 +40,8 @@ SCHEMA_SQL = (
         aliquota_icms REAL NOT NULL DEFAULT 0,
         aliquota_pis REAL NOT NULL DEFAULT 0,
         aliquota_cofins REAL NOT NULL DEFAULT 0
+=======
+        estoque REAL NOT NULL DEFAULT 0
     )
     """,
     """
@@ -94,10 +97,14 @@ def _ensure_produtos_columns(conn: sqlite3.Connection) -> None:
 
 def initialize_database() -> None:
     """Cria automaticamente o banco local, garante schema e dados base na inicialização."""
+=======
+def initialize_database() -> None:
+    """Cria automaticamente o banco local e as tabelas base na inicialização."""
     with get_connection() as conn:
         cursor = conn.cursor()
         for ddl in SCHEMA_SQL:
             cursor.execute(ddl)
 
         _ensure_produtos_columns(conn)
+=======
         conn.commit()

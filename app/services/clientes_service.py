@@ -38,6 +38,7 @@ def obter_ou_criar_consumidor_nao_identificado() -> int:
         conn.commit()
         return int(cursor.lastrowid)
 
+=======
 
 def cadastrar_cliente(nome: str, cpf_cnpj: str | None, endereco: str | None) -> int:
     """Cadastra um cliente e retorna o ID criado."""
@@ -52,6 +53,8 @@ def cadastrar_cliente(nome: str, cpf_cnpj: str | None, endereco: str | None) -> 
                 normalizar_cpf_cnpj(cpf_cnpj),
                 (endereco or "").strip() or None,
             ),
+=======
+            (nome.strip(), (cpf_cnpj or "").strip() or None, (endereco or "").strip() or None),
         )
         conn.commit()
         return int(cursor.lastrowid)
@@ -61,6 +64,7 @@ def listar_clientes() -> list[Cliente]:
     """Lista todos os clientes cadastrados."""
     obter_ou_criar_consumidor_nao_identificado()
 
+=======
     with get_connection() as conn:
         rows = conn.execute(
             """
@@ -72,6 +76,15 @@ def listar_clientes() -> list[Cliente]:
         ).fetchall()
 
     return [Cliente(id=row[0], nome=row[1], cpf_cnpj=row[2], endereco=row[3]) for row in rows]
+=======
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+    return [
+        Cliente(id=row[0], nome=row[1], cpf_cnpj=row[2], endereco=row[3])
+        for row in rows
+    ]
 
 
 def editar_cliente(cliente_id: int, nome: str, cpf_cnpj: str | None, endereco: str | None) -> bool:
@@ -89,6 +102,8 @@ def editar_cliente(cliente_id: int, nome: str, cpf_cnpj: str | None, endereco: s
                 (endereco or "").strip() or None,
                 int(cliente_id),
             ),
+=======
+            (nome.strip(), (cpf_cnpj or "").strip() or None, (endereco or "").strip() or None, int(cliente_id)),
         )
         conn.commit()
         return cursor.rowcount > 0
@@ -100,6 +115,7 @@ def excluir_cliente(cliente_id: int) -> bool:
     if int(cliente_id) == consumidor_id:
         return False
 
+=======
     with get_connection() as conn:
         cursor = conn.execute("DELETE FROM clientes WHERE id = ?", (int(cliente_id),))
         conn.commit()
