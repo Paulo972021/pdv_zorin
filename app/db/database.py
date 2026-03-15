@@ -6,6 +6,21 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parents[2]
 DB_PATH = APP_DIR / "data" / "pdv.db"
 
+PRODUTOS_FISCAL_COLUMNS: dict[str, str] = {
+    "codigo_interno": "TEXT",
+    "unidade_comercial": "TEXT",
+    "cest": "TEXT",
+    "cfop": "TEXT",
+    "origem": "TEXT",
+    "csosn": "TEXT",
+    "cst_pis": "TEXT",
+    "cst_cofins": "TEXT",
+    "aliquota_icms": "REAL NOT NULL DEFAULT 0",
+    "aliquota_pis": "REAL NOT NULL DEFAULT 0",
+    "aliquota_cofins": "REAL NOT NULL DEFAULT 0",
+}
+
+=======
 SCHEMA_SQL = (
     """
     CREATE TABLE IF NOT EXISTS produtos (
@@ -13,6 +28,19 @@ SCHEMA_SQL = (
         nome TEXT NOT NULL,
         preco REAL NOT NULL DEFAULT 0,
         ncm TEXT,
+        estoque REAL NOT NULL DEFAULT 0,
+        codigo_interno TEXT,
+        unidade_comercial TEXT,
+        cest TEXT,
+        cfop TEXT,
+        origem TEXT,
+        csosn TEXT,
+        cst_pis TEXT,
+        cst_cofins TEXT,
+        aliquota_icms REAL NOT NULL DEFAULT 0,
+        aliquota_pis REAL NOT NULL DEFAULT 0,
+        aliquota_cofins REAL NOT NULL DEFAULT 0
+=======
         estoque REAL NOT NULL DEFAULT 0
     )
     """,
@@ -55,10 +83,28 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
+def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
+    rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    return {str(row[1]) for row in rows}
+
+
+def _ensure_produtos_columns(conn: sqlite3.Connection) -> None:
+    existing = _table_columns(conn, "produtos")
+    for column_name, ddl_type in PRODUTOS_FISCAL_COLUMNS.items():
+        if column_name not in existing:
+            conn.execute(f"ALTER TABLE produtos ADD COLUMN {column_name} {ddl_type}")
+
+
+def initialize_database() -> None:
+    """Cria automaticamente o banco local, garante schema e dados base na inicialização."""
+=======
 def initialize_database() -> None:
     """Cria automaticamente o banco local e as tabelas base na inicialização."""
     with get_connection() as conn:
         cursor = conn.cursor()
         for ddl in SCHEMA_SQL:
             cursor.execute(ddl)
+
+        _ensure_produtos_columns(conn)
+=======
         conn.commit()

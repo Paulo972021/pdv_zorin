@@ -73,6 +73,20 @@ Campos necessários na etapa de autorização:
    - `nfe_retorno/` (retorno bruto da autorização)
    - `nfe_logs/` (log detalhado por venda)
 
+## Fluxo recomendado de teste em homologação
+
+1. Abra a aba **Preparar NF-e** e clique em **Atualizar vendas**.
+2. Selecione a venda que deseja validar.
+3. Clique em **Gerar JSON** e confirme o arquivo em `nfe_json/`.
+4. Clique em **Gerar XML** e confirme o arquivo em `nfe_xml/`.
+5. Clique em **Assinar XML** e confirme o arquivo em `nfe_xml_assinado/`.
+6. Informe certificado, senha e UF e clique em **Autorizar em homologação**.
+7. Confira o retorno em `nfe_retorno/` e o diagnóstico completo em `nfe_logs/`.
+
+O log por venda (`nfe_logs/log_venda_{id}.txt`) registra rastreabilidade do fluxo
+(JSON -> XML -> assinado -> retorno), status, motivo e campos fiscais principais por item.
+
+=======
 ## Estrutura do projeto
 
 ```text

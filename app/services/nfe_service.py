@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
+=======
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from random import randint
 from typing import Any
 
 from app.db.database import get_connection
+from app.services.clientes_service import CONSUMIDOR_NAO_IDENTIFICADO_NOME
+=======
 
 # Provisório nesta fase do MVP:
 # como ainda não há cadastro de emitente no sistema,
@@ -59,6 +63,11 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
 
         itens_rows = conn.execute(
             """
+            SELECT p.id, p.nome, p.ncm, iv.quantidade, iv.preco,
+                   p.codigo_interno, p.unidade_comercial, p.cest, p.cfop,
+                   p.origem, p.csosn, p.cst_pis, p.cst_cofins,
+                   p.aliquota_icms, p.aliquota_pis, p.aliquota_cofins
+=======
             SELECT p.id, p.nome, p.ncm, iv.quantidade, iv.preco
             FROM itens_venda iv
             JOIN produtos p ON p.id = iv.produto_id
@@ -81,6 +90,19 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
             {
                 "id": int(row[0]),
                 "nome": str(row[1]),
+                "codigo_interno": row[5],
+                "unidade_comercial": row[6],
+                "ncm": row[2],
+                "cest": row[7],
+                "cfop": row[8],
+                "origem": row[9],
+                "csosn": row[10],
+                "cst_pis": row[11],
+                "cst_cofins": row[12],
+                "aliquota_icms": float(row[13] or 0),
+                "aliquota_pis": float(row[14] or 0),
+                "aliquota_cofins": float(row[15] or 0),
+=======
                 "ncm": row[2],
                 "quantidade": quantidade,
                 "preco_unitario": preco_unitario,
@@ -88,6 +110,19 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
             }
         )
 
+    destinatario_nome = str(venda_row[3])
+    destinatario_cpf_cnpj = venda_row[4]
+    if destinatario_nome == CONSUMIDOR_NAO_IDENTIFICADO_NOME:
+        destinatario_cpf_cnpj = None
+
+    return {
+        "emitente": EMITENTE_PROVISORIO,
+        "destinatario": {
+            "nome": destinatario_nome,
+            "cpf_cnpj": destinatario_cpf_cnpj,
+            "endereco": venda_row[5],
+            "consumidor_nao_identificado": destinatario_nome == CONSUMIDOR_NAO_IDENTIFICADO_NOME,
+=======
     return {
         "emitente": EMITENTE_PROVISORIO,
         "destinatario": {
@@ -107,6 +142,17 @@ def gerar_estrutura_nfe(venda_id: int) -> dict[str, object]:
     }
 
 
+def gerar_json_nfe(venda_id: int) -> str:
+    """Gera e salva JSON da NF-e em arquivo local em ./nfe_json/."""
+    estrutura = gerar_estrutura_nfe(venda_id)
+    output_dir = Path("nfe_json")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"nfe_venda_{int(estrutura['venda']['id'])}.json"
+    output_path.write_text(json.dumps(estrutura, ensure_ascii=False, indent=2), encoding="utf-8")
+    return str(output_path)
+
+
+=======
 def _build_ide(parent: ET.Element) -> None:
     ide = ET.SubElement(parent, "ide")
     ET.SubElement(ide, "cNF").text = str(randint(10000000, 99999999))
@@ -125,11 +171,13 @@ def _build_emit(parent: ET.Element, emitente: dict[str, object]) -> None:
 
 def _build_dest(parent: ET.Element, destinatario: dict[str, object]) -> None:
     dest = ET.SubElement(parent, "dest")
-    ET.SubElement(dest, "xNome").text = str(destinatario["nome"])
-    ET.SubElement(dest, "CPF_CNPJ").text = str(destinatario["cpf_cnpj"])
+    ET.SubElement(dest, "xNome").text = str(destinatario.get("nome") or "Consumidor final")
+
+    cpf_cnpj = destinatario.get("cpf_cnpj")
+    ET.SubElement(dest, "CPF_CNPJ").text = str(cpf_cnpj or "")
 
     ender_dest = ET.SubElement(dest, "enderDest")
-    ET.SubElement(ender_dest, "xLgr").text = str(destinatario["endereco"])
+    ET.SubElement(ender_dest, "xLgr").text = str(destinatario.get("endereco") or "")
 
 
 def _build_det(parent: ET.Element, produtos: list[dict[str, object]]) -> None:
@@ -137,12 +185,29 @@ def _build_det(parent: ET.Element, produtos: list[dict[str, object]]) -> None:
         det = ET.SubElement(parent, "det", attrib={"nItem": str(idx)})
         prod = ET.SubElement(det, "prod")
 
-        ET.SubElement(prod, "cProd").text = str(produto["id"])
+        ET.SubElement(prod, "cProd").text = str(produto.get("codigo_interno") or produto["id"])
         ET.SubElement(prod, "xProd").text = str(produto["nome"])
-        ET.SubElement(prod, "NCM").text = str(produto["ncm"])
+        ET.SubElement(prod, "NCM").text = str(produto.get("ncm") or "")
+        ET.SubElement(prod, "CEST").text = str(produto.get("cest") or "")
+        ET.SubElement(prod, "CFOP").text = str(produto.get("cfop") or "")
+        ET.SubElement(prod, "uCom").text = str(produto.get("unidade_comercial") or "UN")
         ET.SubElement(prod, "qCom").text = str(produto["quantidade"])
         ET.SubElement(prod, "vUnCom").text = str(produto["preco_unitario"])
         ET.SubElement(prod, "vProd").text = str(produto["subtotal"])
+
+        imposto = ET.SubElement(det, "imposto")
+        icms = ET.SubElement(imposto, "ICMS")
+        ET.SubElement(icms, "orig").text = str(produto.get("origem") or "0")
+        ET.SubElement(icms, "CSOSN").text = str(produto.get("csosn") or "")
+        ET.SubElement(icms, "pICMS").text = str(produto.get("aliquota_icms") or 0)
+
+        pis = ET.SubElement(imposto, "PIS")
+        ET.SubElement(pis, "CST").text = str(produto.get("cst_pis") or "")
+        ET.SubElement(pis, "pPIS").text = str(produto.get("aliquota_pis") or 0)
+
+        cofins = ET.SubElement(imposto, "COFINS")
+        ET.SubElement(cofins, "CST").text = str(produto.get("cst_cofins") or "")
+        ET.SubElement(cofins, "pCOFINS").text = str(produto.get("aliquota_cofins") or 0)
 
 
 def _build_total(parent: ET.Element, valores: dict[str, object]) -> None:
@@ -312,9 +377,12 @@ def _escrever_log_homologacao(
     venda_id: int,
     uf: str,
     certificado_path: str,
+    arquivo_json: str,
     arquivo_xml: str,
     arquivo_assinado: str,
     arquivo_retorno: str,
+    venda_com_cliente_identificado: bool,
+    campos_fiscais_itens: list[str],
     status: str,
     motivo: str,
     erro: str = "",
@@ -328,12 +396,18 @@ def _escrever_log_homologacao(
         f"venda_id={int(venda_id)}",
         f"uf={uf}",
         f"certificado_path={certificado_path}",
+        f"venda_com_cliente_identificado={venda_com_cliente_identificado}",
+        f"arquivo_json={arquivo_json}",
         f"arquivo_xml={arquivo_xml}",
         f"arquivo_assinado={arquivo_assinado}",
         f"arquivo_retorno={arquivo_retorno}",
         f"status={status}",
         f"motivo={motivo}",
     ]
+
+    if campos_fiscais_itens:
+        linhas.append("campos_fiscais_itens=")
+        linhas.extend(campos_fiscais_itens)
 
     if erro:
         linhas.append(f"erro={erro}")
@@ -362,7 +436,11 @@ def autorizar_nfe_homologacao(
     if not cert_path.exists():
         raise ValueError("Arquivo de certificado não encontrado.")
 
-    gerar_estrutura_nfe(venda_id)
+    estrutura = gerar_estrutura_nfe(venda_id)
+
+    arquivo_json = Path("nfe_json") / f"nfe_venda_{int(venda_id)}.json"
+    if not arquivo_json.exists():
+        arquivo_json = Path(gerar_json_nfe(venda_id))
 
     arquivo_xml = Path("nfe_xml") / f"nfe_venda_{int(venda_id)}.xml"
     if not arquivo_xml.exists():
@@ -399,13 +477,27 @@ def autorizar_nfe_homologacao(
         motivo = str(exc)
         erro = str(exc)
 
+    campos_fiscais_itens = [
+        (
+            f"item_{idx}:codigo_interno={item.get('codigo_interno')}|ncm={item.get('ncm')}|"
+            f"cest={item.get('cest')}|cfop={item.get('cfop')}|origem={item.get('origem')}|"
+            f"csosn={item.get('csosn')}|cst_pis={item.get('cst_pis')}|cst_cofins={item.get('cst_cofins')}|"
+            f"aliquota_icms={item.get('aliquota_icms')}|aliquota_pis={item.get('aliquota_pis')}|"
+            f"aliquota_cofins={item.get('aliquota_cofins')}"
+        )
+        for idx, item in enumerate(estrutura["produtos"], start=1)
+    ]
+
     arquivo_log = _escrever_log_homologacao(
         venda_id=venda_id,
         uf=uf.strip().upper(),
         certificado_path=str(cert_path),
+        arquivo_json=str(arquivo_json),
         arquivo_xml=str(arquivo_xml),
         arquivo_assinado=str(arquivo_assinado),
         arquivo_retorno=arquivo_retorno,
+        venda_com_cliente_identificado=not bool(estrutura["destinatario"].get("consumidor_nao_identificado")),
+        campos_fiscais_itens=campos_fiscais_itens,
         status=status,
         motivo=motivo,
         erro=erro,
@@ -415,6 +507,7 @@ def autorizar_nfe_homologacao(
         "sucesso": sucesso,
         "status": status,
         "motivo": motivo,
+        "arquivo_json": str(arquivo_json),
         "arquivo_envio": str(arquivo_xml),
         "arquivo_assinado": str(arquivo_assinado),
         "arquivo_retorno": arquivo_retorno,

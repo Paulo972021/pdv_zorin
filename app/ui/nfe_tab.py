@@ -20,6 +20,7 @@ from app.services.nfe_service import (
     assinar_xml_nfe,
     autorizar_nfe_homologacao,
     gerar_estrutura_nfe,
+    gerar_json_nfe,
     gerar_xml_nfe,
     listar_vendas_para_selecao,
 )
@@ -106,6 +107,7 @@ class NFeTab(QWidget):
 
         try:
             estrutura = gerar_estrutura_nfe(int(venda_id))
+            json_path = gerar_json_nfe(int(venda_id))
         except ValueError as exc:
             self._show_warning(str(exc))
             return
@@ -114,6 +116,16 @@ class NFeTab(QWidget):
             return
 
         self.json_output.setPlainText(json.dumps(estrutura, ensure_ascii=False, indent=2))
+        self.status_resumo_output.setPlainText(
+            "\n".join(
+                [
+                    "Etapa concluída: JSON gerado",
+                    f"Venda: {venda_id}",
+                    f"Arquivo JSON: {json_path}",
+                ]
+            )
+        )
+        self._show_info(f"JSON da NF-e gerado com sucesso em: {json_path}")
 
     def gerar_xml(self) -> None:
         venda_id = self.venda_combo.currentData()
@@ -130,7 +142,8 @@ class NFeTab(QWidget):
             self._show_warning("Erro ao gerar XML da NF-e.")
             return
 
-        self._show_info(f"XML gerado com sucesso em: {xml_path}")
+        self.status_resumo_output.setPlainText("\n".join(["Etapa concluída: XML gerado", f"Venda: {venda_id}", f"Arquivo XML: {xml_path}"]))
+        self._show_info(f"XML da NF-e gerado com sucesso em: {xml_path}. Próximo passo: assinar XML.")
 
     def assinar_xml(self) -> None:
         venda_id = self.venda_combo.currentData()
@@ -154,7 +167,8 @@ class NFeTab(QWidget):
             self._show_warning("Erro ao assinar XML da NF-e.")
             return
 
-        self._show_info(f"XML assinado com sucesso em: {xml_assinado_path}")
+        self.status_resumo_output.setPlainText("\n".join(["Etapa concluída: XML assinado", f"Venda: {venda_id}", f"Arquivo assinado: {xml_assinado_path}"]))
+        self._show_info(f"XML assinado com sucesso em: {xml_assinado_path}. Próximo passo: autorizar em homologação.")
 
     def autorizar_homologacao(self) -> None:
         venda_id = self.venda_combo.currentData()
@@ -184,12 +198,18 @@ class NFeTab(QWidget):
         motivo = str(resultado["motivo"])
         arquivo_log = str(resultado["arquivo_log"])
         arquivo_retorno = str(resultado["arquivo_retorno"])
+        arquivo_json = str(resultado.get("arquivo_json", ""))
+        arquivo_xml = str(resultado.get("arquivo_envio", ""))
+        arquivo_assinado = str(resultado.get("arquivo_assinado", ""))
 
         self.status_resumo_output.setPlainText(
             "\n".join(
                 [
                     f"Status: {status}",
                     f"Motivo: {motivo}",
+                    f"Arquivo JSON: {arquivo_json or '(não gerado)'}",
+                    f"Arquivo XML: {arquivo_xml or '(não gerado)'}",
+                    f"Arquivo assinado: {arquivo_assinado or '(não gerado)'}",
                     f"Arquivo de log: {arquivo_log}",
                     f"Arquivo de retorno: {arquivo_retorno or '(não gerado)'}",
                 ]
@@ -198,8 +218,8 @@ class NFeTab(QWidget):
 
         if bool(resultado["sucesso"]):
             self._show_info(
-                "NF-e autorizada em homologação. "
-                f"Retorno salvo em: {resultado['arquivo_retorno']}"
+                "NF-e autorizada em homologação com sucesso. "
+                f"Retorno salvo em: {resultado['arquivo_retorno']}. Log: {arquivo_log}"
             )
             return
 

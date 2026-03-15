@@ -37,7 +37,7 @@ def test_cadastro_de_clientes() -> None:
 
     assert row is not None
     assert row[1] == "Empresa ABC"
-    assert row[2] == "12345678000199"
+    assert row[2] == "12.345.678/0001-99"
     assert row[3] == "Rua das Flores, 10"
 
 

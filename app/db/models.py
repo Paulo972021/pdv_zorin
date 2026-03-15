@@ -10,6 +10,18 @@ class Produto:
     preco: float
     ncm: str | None
     estoque: float
+    codigo_interno: str | None
+    unidade_comercial: str | None
+    cest: str | None
+    cfop: str | None
+    origem: str | None
+    csosn: str | None
+    cst_pis: str | None
+    cst_cofins: str | None
+    aliquota_icms: float
+    aliquota_pis: float
+    aliquota_cofins: float
+=======
 
 
 @dataclass(slots=True)

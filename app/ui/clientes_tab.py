@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
@@ -14,10 +15,12 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.clientes_service import (
+    CONSUMIDOR_NAO_IDENTIFICADO_NOME,
     cadastrar_cliente,
     editar_cliente,
     excluir_cliente,
     listar_clientes,
+    normalizar_cpf_cnpj,
 )
 
 
@@ -34,7 +37,7 @@ class ClientesTab(QWidget):
         layout = QVBoxLayout(self)
 
         layout.addWidget(QLabel("Clientes"))
-        layout.addWidget(QLabel("Gerencie os clientes cadastrados localmente."))
+        layout.addWidget(QLabel("CPF/CNPJ e endereço são opcionais. Consumidor não identificado é fixo."))
 
         form_layout = QFormLayout()
         self.nome_input = QLineEdit()
@@ -42,8 +45,8 @@ class ClientesTab(QWidget):
         self.endereco_input = QLineEdit()
 
         self.nome_input.setPlaceholderText("Nome")
-        self.cpf_cnpj_input.setPlaceholderText("CPF/CNPJ")
-        self.endereco_input.setPlaceholderText("Endereço")
+        self.cpf_cnpj_input.setPlaceholderText("CPF/CNPJ (opcional)")
+        self.endereco_input.setPlaceholderText("Endereço (opcional)")
 
         form_layout.addRow("Nome:", self.nome_input)
         form_layout.addRow("CPF/CNPJ:", self.cpf_cnpj_input)
@@ -74,6 +77,11 @@ class ClientesTab(QWidget):
         self.excluir_button.clicked.connect(self.excluir_cliente_selecionado)
         self.limpar_button.clicked.connect(self.limpar_formulario)
         self.tabela.itemSelectionChanged.connect(self.carregar_item_selecionado)
+        self.cpf_cnpj_input.editingFinished.connect(self.aplicar_mascara_cpf_cnpj)
+
+    def aplicar_mascara_cpf_cnpj(self) -> None:
+        valor_mascarado = normalizar_cpf_cnpj(self.cpf_cnpj_input.text())
+        self.cpf_cnpj_input.setText(valor_mascarado or "")
 
     def salvar_cliente(self) -> None:
         nome = self.nome_input.text().strip()
@@ -124,6 +132,12 @@ class ClientesTab(QWidget):
             return
 
         cliente_id = int(self.tabela.item(row, 0).text())
+        cliente_nome = self.tabela.item(row, 1).text()
+
+        if cliente_nome == CONSUMIDOR_NAO_IDENTIFICADO_NOME:
+            self._show_warning("O cliente padrão 'Consumidor não identificado' não pode ser excluído.")
+            return
+
         excluir_cliente(cliente_id)
         self.limpar_formulario()
         self.recarregar_tabela()
@@ -141,7 +155,8 @@ class ClientesTab(QWidget):
     def limpar_formulario(self) -> None:
         self._cliente_id_em_edicao = None
         self.nome_input.clear()
-        self.cpf_cnpj_input.clear()
+        with QSignalBlocker(self.cpf_cnpj_input):
+            self.cpf_cnpj_input.clear()
         self.endereco_input.clear()
         self.tabela.clearSelection()
 

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.clientes_service import CONSUMIDOR_NAO_IDENTIFICADO_NOME
 from app.services.vendas_service import (
     calcular_total_venda,
     listar_clientes_para_selecao,
@@ -23,7 +24,7 @@ from app.services.vendas_service import (
 
 
 class VendasTab(QWidget):
-    """Aba de vendas com seleção de cliente/produto e persistência dos itens."""
+    """Aba de vendas com seleção de cliente/produto, itens e persistência."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -34,7 +35,7 @@ class VendasTab(QWidget):
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Vendas"))
-        layout.addWidget(QLabel("Selecione cliente, adicione itens e salve a venda."))
+        layout.addWidget(QLabel("Cliente opcional: padrão é Consumidor não identificado."))
 
         form_layout = QFormLayout()
         self.cliente_combo = QComboBox()
@@ -48,11 +49,13 @@ class VendasTab(QWidget):
         layout.addLayout(form_layout)
 
         buttons_layout = QHBoxLayout()
+        self.atualizar_listas_button = QPushButton("Atualizar listas")
         self.adicionar_item_button = QPushButton("Adicionar item")
         self.remover_item_button = QPushButton("Remover item selecionado")
         self.limpar_venda_button = QPushButton("Limpar venda")
         self.salvar_venda_button = QPushButton("Salvar venda")
 
+        buttons_layout.addWidget(self.atualizar_listas_button)
         buttons_layout.addWidget(self.adicionar_item_button)
         buttons_layout.addWidget(self.remover_item_button)
         buttons_layout.addWidget(self.limpar_venda_button)
@@ -73,6 +76,7 @@ class VendasTab(QWidget):
         total_layout.addWidget(self.total_input)
         layout.addLayout(total_layout)
 
+        self.atualizar_listas_button.clicked.connect(self.recarregar_dados)
         self.adicionar_item_button.clicked.connect(self.adicionar_item)
         self.remover_item_button.clicked.connect(self.remover_item_selecionado)
         self.limpar_venda_button.clicked.connect(self.limpar_venda)
@@ -80,8 +84,18 @@ class VendasTab(QWidget):
 
     def recarregar_dados(self) -> None:
         self.cliente_combo.clear()
-        for cliente in listar_clientes_para_selecao():
-            self.cliente_combo.addItem(cliente.nome, cliente.id)
+        clientes = listar_clientes_para_selecao()
+        consumidor_index = 0
+
+        for index, cliente in enumerate(clientes):
+            label = cliente.nome
+            if cliente.nome == CONSUMIDOR_NAO_IDENTIFICADO_NOME:
+                label = f"{cliente.nome} (padrão)"
+                consumidor_index = index
+            self.cliente_combo.addItem(label, cliente.id)
+
+        if self.cliente_combo.count() > 0:
+            self.cliente_combo.setCurrentIndex(consumidor_index)
 
         self.produto_combo.clear()
         for produto in listar_produtos_para_selecao():
@@ -125,13 +139,10 @@ class VendasTab(QWidget):
 
     def salvar_venda_atual(self) -> None:
         cliente_id = self.cliente_combo.currentData()
-        if cliente_id is None:
-            self._show_warning("Selecione um cliente para salvar a venda.")
-            return
 
         try:
             venda_id = salvar_venda(
-                int(cliente_id),
+                int(cliente_id) if cliente_id is not None else None,
                 [
                     {
                         "produto_id": int(item["produto_id"]),

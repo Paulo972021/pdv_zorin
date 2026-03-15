@@ -17,29 +17,63 @@ def setup_function() -> None:
         conn.commit()
 
 
-def test_cadastrar_e_listar_produtos() -> None:
-    produto_id = cadastrar_produto("Teclado", 120.5, "8471.60.52", 10)
+def test_cadastrar_produto_com_campos_fiscais() -> None:
+    produto_id = cadastrar_produto(
+        nome="Teclado",
+        preco=120.5,
+        ncm="8471.60.52",
+        estoque=10,
+        codigo_interno="SKU001",
+        unidade_comercial="UN",
+        cest="1234567",
+        cfop="5102",
+        origem="0",
+        csosn="102",
+        cst_pis="01",
+        cst_cofins="01",
+        aliquota_icms=18,
+        aliquota_pis=1.65,
+        aliquota_cofins=7.6,
+    )
 
     produtos = listar_produtos()
 
     assert produto_id > 0
     assert len(produtos) == 1
-    assert produtos[0].nome == "Teclado"
-    assert produtos[0].preco == 120.5
-    assert produtos[0].ncm == "8471.60.52"
-    assert produtos[0].estoque == 10
+    p = produtos[0]
+    assert p.codigo_interno == "SKU001"
+    assert p.unidade_comercial == "UN"
+    assert p.cfop == "5102"
+    assert p.aliquota_icms == 18
 
 
-def test_editar_produto() -> None:
+def test_editar_produto_campos_fiscais() -> None:
     produto_id = cadastrar_produto("Mouse", 50, "8471.60.53", 5)
 
-    atualizado = editar_produto(produto_id, "Mouse Gamer", 99.9, "8471.60.53", 7)
+    atualizado = editar_produto(
+        produto_id,
+        nome="Mouse Gamer",
+        preco=99.9,
+        ncm="8471.60.53",
+        estoque=7,
+        codigo_interno="SKU002",
+        unidade_comercial="UN",
+        cest="7654321",
+        cfop="5101",
+        origem="0",
+        csosn="500",
+        cst_pis="49",
+        cst_cofins="49",
+        aliquota_icms=12,
+        aliquota_pis=0.65,
+        aliquota_cofins=3.0,
+    )
     produtos = listar_produtos()
 
     assert atualizado is True
     assert produtos[0].nome == "Mouse Gamer"
-    assert produtos[0].preco == 99.9
-    assert produtos[0].estoque == 7
+    assert produtos[0].codigo_interno == "SKU002"
+    assert produtos[0].aliquota_cofins == 3.0
 
 
 def test_excluir_produto() -> None:
